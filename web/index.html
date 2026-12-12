@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chameleon Protocol — a connection that changes skin</title>
+<meta name="description" content="Simulation of the Chameleon Protocol: one connection morphing between TEXT, BINARY, COMPRESSED and BATCHED wire forms.">
+<link rel="stylesheet" href="chameleon.css">
+</head>
+<body data-form="text">
+<a class="skip" href="#controls">Skip to controls</a>
+
+<div id="loading" role="status">
+  <p class="loading-title">Chameleon Protocol</p>
+  <p>Warming up the simulation…</p>
+  <noscript><p>This demo is a JavaScript simulation and needs JavaScript enabled. The protocol itself is described in SPEC.md in the repository.</p></noscript>
+</div>
+
+<main id="app" aria-busy="true" hidden>
+  <header>
+    <p class="kicker">Chameleon Protocol · live demo</p>
+    <h1>One connection, four skins.</h1>
+    <p class="lede">
+      The connection starts as readable <strong>TEXT</strong>, watches its own
+      traffic, and negotiates itself into <strong>BINARY</strong>,
+      <strong>COMPRESSED</strong> or <strong>BATCHED</strong> form
+      mid-connection — then morphs back to text when idle. Sequence numbers
+      never reset; a morph only ever lands on a message boundary.
+    </p>
+    <p class="sim-label">
+      <strong>Simulation:</strong> this page is a self-contained JavaScript
+      simulation mirroring the protocol's policy rules in miniature (same
+      heuristics, scaled-down timers). No network traffic leaves your browser.
+    </p>
+  </header>
+
+  <section class="stage" aria-labelledby="form-heading">
+    <div class="skin" id="skin">
+      <div class="endpoint" id="client">
+        <span class="endpoint-name">Client</span>
+        <span class="endpoint-detail" id="client-detail">seq 0 · epoch 0</span>
+      </div>
+
+      <div class="lane" id="lane" aria-hidden="true">
+        <div class="lane-line"></div>
+        <!-- packets are added here by chameleon.js -->
+      </div>
+
+      <div class="endpoint" id="server">
+        <span class="endpoint-name">Server</span>
+        <span class="endpoint-detail" id="server-detail">echo · same form</span>
+      </div>
+    </div>
+
+    <div class="form-readout">
+      <h2 id="form-heading">
+        Current form: <span id="form-name">TEXT</span>
+      </h2>
+      <p id="form-desc">HTTP-like headers a human can read off the wire. Highest overhead, best debuggability.</p>
+      <p class="status" id="status" role="status" aria-live="polite">
+        Phase: chatty small messages. Form: TEXT, epoch 0.
+      </p>
+      <p class="wire-sample">
+        On the wire now: <code id="wire-sample">MSG 1 24&#13;&#10;Kind: data&#13;&#10;Epoch: 0&#13;&#10;&#13;&#10;…payload…</code>
+      </p>
+    </div>
+  </section>
+
+  <section class="counters" aria-labelledby="counters-heading">
+    <h2 id="counters-heading">Wire bytes so far</h2>
+    <dl>
+      <div>
+        <dt>Chameleon (morphing)</dt>
+        <dd id="bytes-chameleon">0 B</dd>
+      </div>
+      <div>
+        <dt>Fixed TEXT</dt>
+        <dd id="bytes-text">0 B</dd>
+      </div>
+      <div>
+        <dt>Fixed BINARY</dt>
+        <dd id="bytes-binary">0 B</dd>
+      </div>
+      <div>
+        <dt>Messages</dt>
+        <dd id="count-messages">0</dd>
+      </div>
+      <div>
+        <dt>Morphs</dt>
+        <dd id="count-morphs">0</dd>
+      </div>
+      <div>
+        <dt>Queued in batch</dt>
+        <dd id="count-queued">0</dd>
+      </div>
+    </dl>
+    <p class="counters-note" id="savings">Morphing has not saved or cost anything yet — the first morph-propose / morph-accept exchange itself costs bytes.</p>
+  </section>
+
+  <section id="controls" class="controls" aria-labelledby="controls-heading">
+    <h2 id="controls-heading">Controls</h2>
+
+    <div class="control-row">
+      <button type="button" id="play-pause" aria-pressed="true">Pause</button>
+      <label class="auto-label">
+        <input type="checkbox" id="auto" checked>
+        Auto scenario (phases advance on their own)
+      </label>
+      <span class="speed-group" role="group" aria-label="Simulation speed">
+        <span id="speed-label">Speed</span>
+        <button type="button" class="speed" data-speed="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" class="speed" data-speed="1" aria-pressed="true">1×</button>
+        <button type="button" class="speed" data-speed="2" aria-pressed="false">2×</button>
+        <button type="button" class="speed" data-speed="4" aria-pressed="false">4×</button>
+      </span>
+    </div>
+
+    <div class="control-row" role="group" aria-label="Traffic phase">
+      <span class="phase-label" id="phase-label">Traffic phase:</span>
+      <button type="button" class="phase" data-phase="chatty" aria-pressed="true">Chatty small → BINARY</button>
+      <button type="button" class="phase" data-phase="bulk" aria-pressed="false">Bulk → COMPRESSED</button>
+      <button type="button" class="phase" data-phase="rapid" aria-pressed="false">Rapid small → BATCHED</button>
+      <button type="button" class="phase" data-phase="idle" aria-pressed="false">Idle → back to TEXT</button>
+    </div>
+
+    <p class="controls-note">
+      Keyboard: every control is a native button or checkbox — Tab to reach
+      it, Enter or Space to use it. Form changes are announced in words in
+      the status line, never by colour alone. If your system requests
+      reduced motion, packets stop travelling and state changes are shown
+      instantly instead.
+    </p>
+  </section>
+
+  <section class="log" aria-labelledby="log-heading">
+    <h2 id="log-heading">Morph log</h2>
+    <ol id="morph-log" reversed>
+      <li>Connection opened in TEXT form, epoch 0. Observer watching traffic…</li>
+    </ol>
+  </section>
+
+  <footer>
+    <p>
+      Research example: localhost, toy codecs (zlib only), no auth or
+      encryption, single implementation. The full rules — two-phase
+      morph-propose / morph-accept negotiation, epoch increments, partial-frame
+      rejection, desync fallback to TEXT, dwell/cooldown hysteresis — are in
+      <code>SPEC.md</code> in the repository (RFC-style, explicitly not an
+      IETF document).
+    </p>
+  </footer>
+</main>
+
+<script src="chameleon.js"></script>
+</body>
+</html>
