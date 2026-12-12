@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Chameleon Protocol CLI: demo | bench | serve.
+
+Exit codes: 0 success, 2 usage error, 1 runtime error (including the
+core modules not being present yet).  Core imports are lazy so --help
+and usage errors work without chameleon.forms/session/net.
+"""
+
+import os
+import sys
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+USAGE = """usage: chameleon <command> [options]
+
+commands:
+  demo              scripted in-process session pair over the mixed
+                    workload; prints the morph log and byte totals
+  bench [--seed N] [--out PATH]
+                    run fixed-text / fixed-binary / chameleon benchmark,
+                    write bench/results.json, print the table
+  serve [--port N]  start the threaded TCP echo server (default port
+                    8765; Ctrl-C to stop)
+"""
+
+DEFAULT_PORT = 8765
+
+
+def _parse_opts(args, allowed):
+    """Parse --name value pairs; return dict or None on usage error."""
+    opts = {}
+    i = 0
+    while i < len(args):
+        name = args[i]
+        if name not in allowed or i + 1 >= len(args):
+            return None
+        opts[name] = args[i + 1]
+        i += 2
+    return opts
+
+
+def _int_opt(opts, name, default):
+    if name not in opts:
+        return default
+    try:
+        return int(opts[name])
+    except ValueError:
+        return None
+
+
+def cmd_demo(args) -> int:
+    opts = _parse_opts(args, {"--seed"})
+    seed = _int_opt(opts, "--seed", 42) if opts is not None else None
+    if seed is None:
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        from bench.benchmark import run_chameleon
+        from chameleon.workloads import mixed_workload
+    except ImportError as exc:
+        print(f"error: chameleon core unavailable ({exc})", file=sys.stderr)
+        return 1
+    workload = mixed_workload(seed=seed)
+    print("Chameleon demo: client -> server, mixed workload "
+          f"({len(workload)} messages, chatty -> bulk -> rapid -> idle "
+          "-> chatty), virtual time drives the morph policy.")
+    try:
+        result = run_chameleon(workload)
+    except ImportError as exc:
+        print(f"error: chameleon core unavailable ({exc})", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"error: demo failed: {exc}", file=sys.stderr)
+        return 1
+    print("\nmorph log (client view):")
+    if result["morph_log"]:
+        for entry in result["morph_log"]:
+            print(f"  {entry.get('from')} -> {entry.get('to')} "
+                  f"epoch {entry.get('epoch')} "
+                  f"reason={entry.get('reason')} "
+                  f"at_seq={entry.get('at_seq')}")
+    else:
+        print("  (no morphs)")
+    print("\nbyte totals (both directions, control frames included):")
+    print(f"  payload bytes : {result['payload_bytes']}")
+    print(f"  wire bytes    : {result['wire_bytes']}")
+    print(f"  wire - payload: {result['overhead_bytes']} bytes "
+          f"({result['mean_bytes_per_msg']:.1f} wire B/msg)")
+    print(f"  bytes by form : {result['bytes_by_form']}")
+    print(f"  morphs        : {result['morphs']} "
+          f"(fallbacks: {result['fallbacks']}, "
+          f"final form: {result['final_form']})")
+    print(f"  received      : {result['received']}/{result['messages']} "
+          "payloads, exact and in order")
+    return 0
+
+
+def cmd_bench(args) -> int:
+    # Delegate parsing/running to bench.benchmark so both entry points
+    # share seed/out handling and exit codes.
+    try:
+        from bench.benchmark import main as bench_main
+    except ImportError as exc:
+        print(f"error: benchmark unavailable ({exc})", file=sys.stderr)
+        return 1
+    return bench_main(args)
+
+
+def cmd_serve(args) -> int:
+    opts = _parse_opts(args, {"--port"})
+    port = _int_opt(opts, "--port", DEFAULT_PORT) if opts is not None else None
+    if port is None or not (0 <= port <= 65535):
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        from chameleon.net import ChameleonServer
+    except ImportError as exc:
+        print(f"error: chameleon core unavailable ({exc})", file=sys.stderr)
+        return 1
+    server = ChameleonServer(port=port)
+    try:
+        bound = server.start()
+    except Exception as exc:
+        print(f"error: could not start server: {exc}", file=sys.stderr)
+        return 1
+    print(f"chameleon server listening on 127.0.0.1:{bound} "
+          "(Ctrl-C to stop)", flush=True)
+    try:
+        # Sleep in a loop so KeyboardInterrupt lands promptly.
+        import time
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        print("\nstopping")
+    finally:
+        server.stop()
+    return 0
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if not argv:
+        print(USAGE, file=sys.stderr)
+        return 2
+    command, args = argv[0], argv[1:]
+    if command in ("-h", "--help", "help"):
+        print(USAGE)
+        return 0
+    if command == "demo":
+        return cmd_demo(args)
+    if command == "bench":
+        return cmd_bench(args)
+    if command == "serve":
+        return cmd_serve(args)
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
