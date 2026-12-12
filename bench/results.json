@@ -1,0 +1,237 @@
+{
+  "seed": 42,
+  "note": "Overhead is counted, not hidden: chameleon wire bytes include TEXT framing before the first morph and every morph-negotiation control frame in both directions. On pure chatty traffic (no bulk or idle phases to exploit) fixed-binary may beat chameleon; that result is reported as-is. Timings are localhost wall-clock encode/decode only; virtual time drives the morph policy.",
+  "workloads": {
+    "mixed": {
+      "messages": 290,
+      "payload_bytes": 232764,
+      "virtual_seconds": 49.1
+    },
+    "chatty": {
+      "messages": 200,
+      "payload_bytes": 10662,
+      "virtual_seconds": 39.8
+    },
+    "bulk": {
+      "messages": 50,
+      "payload_bytes": 243418,
+      "virtual_seconds": 24.5
+    }
+  },
+  "results": {
+    "mixed": {
+      "fixed-text": {
+        "wire_bytes": 250104,
+        "payload_bytes": 232764,
+        "messages": 290,
+        "morphs": 0,
+        "encode_s": 0.0009114790000239736,
+        "decode_s": 0.002333303000000342,
+        "encode_decode_s": 0.0032447820000243155,
+        "mean_bytes_per_msg": 862.4275862068965,
+        "overhead_bytes": 17340,
+        "morph_log": [],
+        "bytes_by_form": {
+          "text": 250104
+        }
+      },
+      "fixed-binary": {
+        "wire_bytes": 238854,
+        "payload_bytes": 232764,
+        "messages": 290,
+        "morphs": 0,
+        "encode_s": 0.0006183579999969879,
+        "decode_s": 0.0012217940000027738,
+        "encode_decode_s": 0.0018401519999997618,
+        "mean_bytes_per_msg": 823.6344827586207,
+        "overhead_bytes": 6090,
+        "morph_log": [],
+        "bytes_by_form": {
+          "binary": 238854
+        }
+      },
+      "chameleon": {
+        "wire_bytes": 40145,
+        "payload_bytes": 232764,
+        "messages": 290,
+        "morphs": 5,
+        "encode_s": 0.02304909800079713,
+        "decode_s": 0.0025205510005434917,
+        "encode_decode_s": 0.025569649001340622,
+        "mean_bytes_per_msg": 138.43103448275863,
+        "overhead_bytes": -192619,
+        "morph_log": [
+          {
+            "from": "text",
+            "to": "binary",
+            "epoch": 1,
+            "reason": "policy",
+            "at_seq": 6
+          },
+          {
+            "from": "binary",
+            "to": "compressed",
+            "epoch": 2,
+            "reason": "policy",
+            "at_seq": 67
+          },
+          {
+            "from": "compressed",
+            "to": "batched",
+            "epoch": 3,
+            "reason": "policy",
+            "at_seq": 118
+          },
+          {
+            "from": "batched",
+            "to": "text",
+            "epoch": 4,
+            "reason": "idle",
+            "at_seq": 255
+          },
+          {
+            "from": "text",
+            "to": "binary",
+            "epoch": 5,
+            "reason": "policy",
+            "at_seq": 267
+          }
+        ],
+        "bytes_by_form": {
+          "text": 2178,
+          "binary": 28238,
+          "compressed": 6207,
+          "batched": 3522
+        },
+        "server_morphs": 5,
+        "fallbacks": 0,
+        "final_form": "binary",
+        "received": 290
+      }
+    },
+    "chatty": {
+      "fixed-text": {
+        "wire_bytes": 22442,
+        "payload_bytes": 10662,
+        "messages": 200,
+        "morphs": 0,
+        "encode_s": 0.0004706569999370913,
+        "decode_s": 0.0014108479999777046,
+        "encode_decode_s": 0.001881504999914796,
+        "mean_bytes_per_msg": 112.21,
+        "overhead_bytes": 11780,
+        "morph_log": [],
+        "bytes_by_form": {
+          "text": 22442
+        }
+      },
+      "fixed-binary": {
+        "wire_bytes": 14862,
+        "payload_bytes": 10662,
+        "messages": 200,
+        "morphs": 0,
+        "encode_s": 0.00039335000008122734,
+        "decode_s": 0.0007097550000025876,
+        "encode_decode_s": 0.001103105000083815,
+        "mean_bytes_per_msg": 74.31,
+        "overhead_bytes": 4200,
+        "morph_log": [],
+        "bytes_by_form": {
+          "binary": 14862
+        }
+      },
+      "chameleon": {
+        "wire_bytes": 15237,
+        "payload_bytes": 10662,
+        "messages": 200,
+        "morphs": 1,
+        "encode_s": 0.004315226998983235,
+        "decode_s": 0.001191045999007656,
+        "encode_decode_s": 0.005506272997990891,
+        "mean_bytes_per_msg": 76.185,
+        "overhead_bytes": 4575,
+        "morph_log": [
+          {
+            "from": "text",
+            "to": "binary",
+            "epoch": 1,
+            "reason": "policy",
+            "at_seq": 6
+          }
+        ],
+        "bytes_by_form": {
+          "text": 651,
+          "binary": 14586,
+          "compressed": 0,
+          "batched": 0
+        },
+        "server_morphs": 1,
+        "fallbacks": 0,
+        "final_form": "binary",
+        "received": 200
+      }
+    },
+    "bulk": {
+      "fixed-text": {
+        "wire_bytes": 246498,
+        "payload_bytes": 243418,
+        "messages": 50,
+        "morphs": 0,
+        "encode_s": 0.00016364600003271335,
+        "decode_s": 0.0005255290000150126,
+        "encode_decode_s": 0.0006891750000477259,
+        "mean_bytes_per_msg": 4929.96,
+        "overhead_bytes": 3080,
+        "morph_log": [],
+        "bytes_by_form": {
+          "text": 246498
+        }
+      },
+      "fixed-binary": {
+        "wire_bytes": 244468,
+        "payload_bytes": 243418,
+        "messages": 50,
+        "morphs": 0,
+        "encode_s": 0.00011548399993444036,
+        "decode_s": 0.0002502559999584264,
+        "encode_decode_s": 0.00036573999989286676,
+        "mean_bytes_per_msg": 4889.36,
+        "overhead_bytes": 1050,
+        "morph_log": [],
+        "bytes_by_form": {
+          "binary": 244468
+        }
+      },
+      "chameleon": {
+        "wire_bytes": 14345,
+        "payload_bytes": 243418,
+        "messages": 50,
+        "morphs": 1,
+        "encode_s": 0.004442101999643455,
+        "decode_s": 0.0008296659999587064,
+        "encode_decode_s": 0.005271767999602162,
+        "mean_bytes_per_msg": 286.9,
+        "overhead_bytes": -229073,
+        "morph_log": [
+          {
+            "from": "text",
+            "to": "compressed",
+            "epoch": 1,
+            "reason": "policy",
+            "at_seq": 3
+          }
+        ],
+        "bytes_by_form": {
+          "text": 7589,
+          "binary": 0,
+          "compressed": 6756,
+          "batched": 0
+        },
+        "server_morphs": 1,
+        "fallbacks": 0,
+        "final_form": "compressed",
+        "received": 50
+      }
+    }
+  }
+}

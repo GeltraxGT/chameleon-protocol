@@ -127,6 +127,11 @@ def cmd_serve(args) -> int:
         return 1
     print(f"chameleon server listening on 127.0.0.1:{bound} "
           "(Ctrl-C to stop)", flush=True)
+    # If we were launched in the background, SIGINT may be inherited as
+    # ignored and Python will not have installed its handler; install it
+    # explicitly so Ctrl-C / SIGINT always stops the server cleanly.
+    import signal
+    signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
         # Sleep in a loop so KeyboardInterrupt lands promptly.
         import time
