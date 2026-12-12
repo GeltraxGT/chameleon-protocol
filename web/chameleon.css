@@ -1,0 +1,305 @@
+/* Chameleon Protocol demo — self-contained, no external resources.
+   Each form gets a colour AND a pattern AND its name in words, so state
+   is never carried by colour alone. */
+
+:root {
+  --ink: #1c1a15;
+  --paper: #faf6ec;
+  --panel: #fffdf6;
+  --line: #d8cfb8;
+  --muted: #5c5545;
+  --focus: #7a3b00;
+
+  --form-text: #b7791f;        /* amber — readable paper */
+  --form-binary: #0f766e;      /* teal — compact grid */
+  --form-compressed: #b3402a;  /* rust — dense hatch */
+  --form-batched: #3f7a2e;     /* green — coalesced blocks */
+
+  --accent: var(--form-text);
+}
+
+body[data-form="text"]       { --accent: var(--form-text); }
+body[data-form="binary"]     { --accent: var(--form-binary); }
+body[data-form="compressed"] { --accent: var(--form-compressed); }
+body[data-form="batched"]    { --accent: var(--form-batched); }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.55;
+}
+
+main {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--focus);
+}
+.skip:focus { left: 0.5rem; top: 0.5rem; z-index: 10; }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Loading state — shown first, removed by chameleon.js once ready. */
+#loading {
+  max-width: 56rem;
+  margin: 4rem auto;
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--muted);
+}
+.loading-title {
+  font-size: 1.6rem;
+  color: var(--ink);
+  margin-bottom: 0.25rem;
+}
+
+.kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0 0 0.4rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+h1 { font-size: 2.4rem; line-height: 1.12; margin: 0 0 0.8rem; }
+h2 { font-size: 1.25rem; margin: 0 0 0.6rem; }
+
+.lede { font-size: 1.08rem; max-width: 44rem; }
+
+.sim-label {
+  border-left: 4px solid var(--accent);
+  background: var(--panel);
+  padding: 0.7rem 1rem;
+  max-width: 44rem;
+  transition: border-color 0.6s ease;
+}
+
+section { margin-top: 2rem; }
+
+/* ---- Stage: the connection changing skin ---- */
+
+.skin {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+  transition: border-color 0.6s ease;
+}
+
+/* Pattern per form, layered over the panel colour. */
+body[data-form="text"] .skin {
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0 26px, rgba(183, 121, 31, 0.16) 26px 27px);
+}
+body[data-form="binary"] .skin {
+  background-image:
+    repeating-linear-gradient(to right, rgba(15, 118, 110, 0.14) 0 1px, transparent 1px 18px),
+    repeating-linear-gradient(to bottom, rgba(15, 118, 110, 0.14) 0 1px, transparent 1px 18px);
+}
+body[data-form="compressed"] .skin {
+  background-image: repeating-linear-gradient(
+    45deg, rgba(179, 64, 42, 0.20) 0 6px, transparent 6px 12px);
+}
+body[data-form="batched"] .skin {
+  background-image: repeating-linear-gradient(
+    to right, rgba(63, 122, 46, 0.20) 0 34px, transparent 34px 44px);
+}
+
+.endpoint {
+  flex: 0 0 8.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 1.1rem 0.9rem;
+  background: var(--panel);
+  text-align: center;
+}
+.endpoint-name { font-weight: bold; font-size: 1.1rem; }
+.endpoint-detail {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.lane {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 7.5rem;
+  overflow: hidden;
+}
+.lane-line {
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  border-top: 2px dashed var(--accent);
+  transition: border-color 0.6s ease;
+}
+
+.packet {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-120%, -50%);
+  background: var(--accent);
+  color: #fff;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  line-height: 1;
+  padding: 0.32rem 0.45rem;
+  border-radius: 4px;
+  white-space: nowrap;
+  transition: transform 0.9s linear, background-color 0.6s ease;
+  will-change: transform;
+}
+.packet.to-server { transform: translate(calc(100cqw + 20%), -50%); }
+.packet.to-client {
+  left: auto;
+  right: 0;
+  transform: translate(120%, -50%);
+  opacity: 0.82;
+}
+.packet.to-client.go { transform: translate(calc(-100cqw - 20%), -50%); }
+.packet.control {
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  font-weight: bold;
+}
+.lane { container-type: inline-size; }
+
+.form-readout { margin-top: 1rem; }
+#form-name { color: var(--accent); transition: color 0.6s ease; }
+.status { font-weight: bold; }
+.wire-sample code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.15rem 0.45rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- Counters ---- */
+
+.counters dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+.counters dl > div {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--line);
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem;
+}
+.counters dl > div:first-child { border-top-color: var(--accent); }
+.counters dt {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.counters dd {
+  margin: 0.2rem 0 0;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.counters-note { color: var(--muted); }
+
+/* ---- Controls ---- */
+
+.control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+button {
+  font: inherit;
+  font-size: 0.95rem;
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+}
+button:hover { background: var(--paper); }
+button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: bold;
+}
+#play-pause { min-width: 6.5rem; }
+
+.auto-label, .phase-label, #speed-label { font-size: 0.95rem; }
+.auto-label input { width: 1.1rem; height: 1.1rem; vertical-align: -0.2rem; }
+.speed-group { display: inline-flex; align-items: center; gap: 0.35rem; }
+.speed { padding: 0.35rem 0.6rem; }
+.controls-note { color: var(--muted); max-width: 44rem; }
+
+/* ---- Morph log ---- */
+
+.log ol {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem 0.9rem 2.4rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.log li { margin: 0.3rem 0; }
+
+footer {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  h1 { font-size: 1.8rem; }
+  .endpoint { flex-basis: 5.8rem; padding: 0.8rem 0.4rem; }
+  .lane { min-height: 6rem; }
+}
+
+/* Reduced motion: no travelling packets, no colour fades.
+   State still changes instantly and is announced in words. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  .packet { display: none; }
+}
